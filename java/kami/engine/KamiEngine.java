@@ -10,7 +10,7 @@ package kami.engine;
  *  - GOI search() TREN LUONG NEN (Thread), KHONG goi tren UI thread. stop() goi duoc tu luong khac.
  */
 public final class KamiEngine {
-    public static final String VERSION = "v23";
+    public static final String VERSION = "v24";
     private static boolean loaded = false;
     private static boolean ok = false;
 
@@ -336,11 +336,11 @@ public final class KamiEngine {
     private static native String nBkGet(String key);
     // ---- NNUE: mang nhung san trong .so (nnue_net.inc); co the nap mang khac (tep KNN1) hoac bat/tat luc chay ----
     public static String nnueInfo() { if (!ok) return "NNUE: engine chua nap"; try { return nNnueInfo(); } catch (Throwable t) { return "NNUE: .so cu (chua ho tro)"; } }
-    /** on: 1 bat, 0 tat, -1 giu nguyen; mixPct: 0..200, -1 giu nguyen (tuyet doi: tron voi HCE; phan du: he so cong). Goi khi dang khong tim kiem. */
-    public static void nnueSet(int on, int mixPct) { if (!ok) return; try { nNnueSet(on, mixPct); } catch (Throwable t) { } }
+    /** on: 1 bat, 0 tat, -1 giu nguyen; mixPct: 0..200, -1 giu nguyen (tuyet doi: tron voi HCE; phan du: he so cong). Tra ve false neu dang tim kiem/ponder (khong doi gi). */
+    public static boolean nnueSet(int on, int mixPct) { if (!ok) return false; try { return nNnueSet(on, mixPct); } catch (Throwable t) { return false; } }
     public static boolean nnueLoad(byte[] knn1) { if (!ok) return false; try { return nNnueLoad(knn1); } catch (Throwable t) { return false; } }
     private static native String nNnueInfo();
-    private static native void nNnueSet(int on, int mix);
+    private static native boolean nNnueSet(int on, int mix);
     private static native boolean nNnueLoad(byte[] data);
     private static native void nInit();
     private static native void nSetFlags(int nd, int x, int open, int xs);
