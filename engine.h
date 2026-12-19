@@ -40,7 +40,7 @@ double evalRedUtil(const char* b90, int ply);   // nhu evalRedAt nhung dung work
 void   posInfo(const char* b90, bool red, int32_t* h1, int32_t* h2, int* chk); // hash + ben di dang bi chieu
 double evalBase(const char* b90, bool red, int ply, int chk);
 // ---- NNUE (nnue.h). Mang nhung san trong nnue_net.inc; co the nap them tu tep qua nnueLoad (goi khi khong tim kiem).
-bool nnueLoad(const uint8_t* data, int len);          // false neu tep sai dinh dang (giu mang cu)
-void nnueSet(int on, int mixPct);                      // on: 0/1 (-1 giu); mixPct 0..200 (-1 giu): tuyet doi = tron voi HCE, phan du = he so
+bool nnueLoad(const uint8_t* data, int len);          // false neu tep sai dinh dang (giu mang cu) hoac dang tim kiem
+bool nnueSet(int on, int mixPct);                      // false neu dang tim kiem/ponder (khong doi).  on: 0/1 (-1 giu); mixPct 0..200 (-1 giu): tuyet doi = tron voi HCE, phan du = he so
 int  nnueInfo(char* buf, int cap);                     // mo ta ngan (UTF-8), tra ve do dai
 }

@@ -36,10 +36,10 @@ Tài liệu này thay cho các đoạn hướng dẫn rời rạc trước đó.
 | Hàm | Ý nghĩa |
 |---|---|
 | `String nnueInfo()` | Trạng thái: bật/tắt, H, kiểu (tuyệt đối/phần dư), mix, mã mạng |
-| `void nnueSet(int on, int mixPct)` | `on`: 1 bật, 0 tắt, -1 giữ. `mixPct`: 0–200, -1 giữ. **Tuyệt đối**: 100 = chỉ mạng, <100 = trộn với HCE (50 = nửa nửa). **Phần dư**: HCE + mạng×mix%. |
+| `boolean nnueSet(int on, int mixPct)` | `on`: 1 bật, 0 tắt, -1 giữ. `mixPct`: 0–200, -1 giữ. **Tuyệt đối**: 100 = chỉ mạng, <100 = trộn với HCE (50 = nửa nửa). **Phần dư**: HCE + mạng×mix%. |
 | `boolean nnueLoad(byte[] knn1)` | Nạp mạng `.bin` khác lúc chạy (ví dụ tải từ asset). `false` nếu sai định dạng (giữ mạng cũ) |
 
-Quy tắc: chỉ gọi 3 hàm này **khi không đang tìm kiếm/ponder**. Tắt NNUE: `nnueSet(0, -1)`.
+Quy tắc: 2 hàm `nnueSet`/`nnueLoad` **từ chối (trả `false`) khi đang tìm kiếm/ponder** — gọi lại sau khi hủy ponder. Đổi cấu hình NNUE tự xóa bảng băm (điểm cũ/mới không trộn lẫn). Tắt NNUE: `nnueSet(0, -1)`.
 Các hàm cũ (`search`, `ponder`, `moveSafe`, `bkGet`…) giữ nguyên.
 
 ## 5. Huấn luyện / huấn luyện lại trên GitHub
@@ -131,3 +131,8 @@ Biến môi trường `KAMI_NET=net.bin KAMI_MIX=100` cho `gen_data` = sinh dữ
 | `train`: "qua it du lieu" | Dưới 1000 vị trí: tăng `minutes` |
 | Tự chơi ra tệp tên lạ (`8`) | Thiếu đối số `seed` khi chạy tay `gen_data selfplay` |
 | Mạng mới yếu hơn HCE | Ít dữ liệu hoặc quá nhiều epoch; tăng `minutes`, thử `mode=1`, hoặc `nnueSet(1, 50)` để trộn |
+
+## 11. Thông báo NNUE trong "Cấu hình máy"
+Các file trong thư mục `app/` (MAINACTIVITY v22g, TACH_BOOK v22g, ct_menu v22c) thêm dòng dưới RAM:
+`Engine .so: v24` + `NNUE: ĐANG DÙNG - H=256 ...` (hoặc: đã nạp nhưng TẮT / KHÔNG - .so cũ / KHÔNG - .so không kèm mạng / chưa đọc được).
+Cần cập nhật cả MAINACTIVITY và TACH_BOOK (cả hai đều định nghĩa KamiNative).

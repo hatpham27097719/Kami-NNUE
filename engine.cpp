@@ -139,7 +139,7 @@ struct Worker {
   // ---- NNUE: tich luy tang dan, tinh luoi (chi tinh khi can danh gia). nnN = so delta dang ap dung tu goc.
   static const int NNP=MAXP+12;
   int nnN=0; bool nnOn=false; bool nnV[NNP]; struct NDl{int8_t f,t,pc,cp;} nnD[NNP];
-  alignas(32) int16_t nnA[NNP*2*nn::HMAX];
+  int16_t nnA[NNP*2*nn::HMAX];
   inline void nnPush(int f,int t,int pc,int cp){nnD[nnN].f=(int8_t)f;nnD[nnN].t=(int8_t)t;nnD[nnN].pc=(int8_t)pc;nnD[nnN].cp=(int8_t)cp;nnN++;nnV[nnN]=false;}
   void nnFull(){const nn::Net&N=nn::G;int H=N.H;int16_t*a=nnA;for(int p=0;p<2;p++){int16_t*q=a+p*H;memcpy(q,N.fb.data(),H*2);
       for(int sq=0;sq<90;sq++){int pc=B[sq];if(!pc)continue;const int16_t*w=&N.fw[(size_t)nn::fidx(p,pc,sq)*H];for(int i=0;i<H;i++)q[i]+=w[i];}}nnV[0]=true;nnN=0;}
@@ -482,7 +482,7 @@ Worker* WU=nullptr; std::mutex g_umu;   // worker rieng cho ham tien ich (cham d
 void forAll(void(*f)(Worker&)){ f(W()); std::lock_guard<std::mutex> l(g_wmu); for(int i=0;i<MAXHW;i++) if(HWp[i]) f(*HWp[i]); }
 }// anon
 
-#if defined(KAMI_HAVE_NNUE_DATA) && !defined(KAMI_TUNE)   // ban tune/match HCE (KAMI_TUNE) khong tu bat NNUE
+#if defined(KAMI_HAVE_NNUE_DATA) && (!defined(KAMI_TUNE) || defined(KAMI_BAKED))   // ban tune/match (-DKAMI_TUNE ro rang, khong BAKED) khong tu bat NNUE; ban that (BAKED tu bat KAMI_TUNE) thi co
 static struct NnInit{NnInit(){if(sizeof(NNUE_DATA)>40&&nn::load(NNUE_DATA,(int)sizeof(NNUE_DATA))){nn::G_ON=NNUE_DEFAULT_ON;nn::G_MIX=NNUE_DEFAULT_MIX;}}} nnInit_;
 #endif
 void init(){buildRays();
@@ -491,8 +491,8 @@ void init(){buildRays();
   ttWipe();age=0;
   forAll([](Worker&w){w.clearHeurW();w.ecClear();w.OPA=w.OPB=0;});}
 void setFlags(int nd,int x,int open,int xs){bool ch=false;if(nd>=0)ND=nd;if(x>=0&&x!=XON){XON=x;ch=true;}if(open>=0&&open!=OPEN_ON){OPEN_ON=open;ch=true;}if(xs>=0&&xs!=XS){XS=xs;ch=true;}if(ch)forAll([](Worker&w){w.ecClear();});}
-bool nnueLoad(const uint8_t*d,int n){bool ok=nn::load(d,n);forAll([](Worker&w){w.ecClear();});return ok;}   // goi khi khong tim kiem
-void nnueSet(int on,int mix){if(on>=0)nn::G_ON=on?1:0;if(mix>=0)nn::G_MIX=mix>200?200:mix;forAll([](Worker&w){w.ecClear();});}
+bool nnueLoad(const uint8_t*d,int n){if(g_active.load()>0)return false;bool ok=nn::load(d,n);forAll([](Worker&w){w.ecClear();});ttWipe();age=0;return ok;}   // tu choi khi dang tim kiem/ponder; xoa bang bam vi diem cu/moi khac thang do
+bool nnueSet(int on,int mix){if(g_active.load()>0)return false;if(on>=0)nn::G_ON=on?1:0;if(mix>=0)nn::G_MIX=mix>200?200:mix;forAll([](Worker&w){w.ecClear();});ttWipe();age=0;return true;}
 int  nnueInfo(char*buf,int cap){std::string t=nn::info();if(cap<=0)return 0;int n=(int)t.size();if(n>cap-1)n=cap-1;memcpy(buf,t.data(),n);buf[n]=0;return n;}
 void ttClear(){ttWipe();age=0;}
 #ifdef KAMI_TUNE

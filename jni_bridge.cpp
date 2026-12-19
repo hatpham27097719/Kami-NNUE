@@ -106,7 +106,7 @@ JNIEXPORT jstring JNICALL Java_kami_engine_KamiEngine_nBkGet(JNIEnv*e,jclass,jst
 
 // ---- NNUE (nnue.h): thong tin / bat-tat / nap mang tu tep. Nap + bat tat chi nen goi luc khong tim kiem ----
 JNIEXPORT jstring JNICALL Java_kami_engine_KamiEngine_nNnueInfo(JNIEnv*e,jclass){ char b[256]; nnueInfo(b,sizeof b); return e->NewStringUTF(b); }
-JNIEXPORT void JNICALL Java_kami_engine_KamiEngine_nNnueSet(JNIEnv*,jclass,jint on,jint mix){ std::lock_guard<std::mutex> l(g_mu); nnueSet(on,mix); }
+JNIEXPORT jboolean JNICALL Java_kami_engine_KamiEngine_nNnueSet(JNIEnv*,jclass,jint on,jint mix){ std::lock_guard<std::mutex> l(g_mu); return nnueSet(on,mix)?JNI_TRUE:JNI_FALSE; }
 JNIEXPORT jboolean JNICALL Java_kami_engine_KamiEngine_nNnueLoad(JNIEnv*e,jclass,jbyteArray data){
   if(!data) return JNI_FALSE; jsize n=e->GetArrayLength(data); if(n<=0||n>(8<<20)) return JNI_FALSE; std::vector<uint8_t> v((size_t)n);
   e->GetByteArrayRegion(data,0,n,reinterpret_cast<jbyte*>(v.data())); std::lock_guard<std::mutex> l(g_mu); return nnueLoad(v.data(),(int)n)?JNI_TRUE:JNI_FALSE; }
