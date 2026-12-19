@@ -1,0 +1,110 @@
+name: NNUE - sinh du lieu va huan luyen
+# Chay o GOC repo (cung cho voi engine.cpp). Neu du an nam trong thu muc con: them "working-directory: ten-thu-muc" o moi buoc run.
+# Ket qua: artifact "nnue-ket-qua" gom nnue_net.inc (bo vao GOC repo => build-so tu chay lai), net.bin, bao cao tran thu.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes: {description: "So phut sinh du lieu tu choi (moi nhan CPU 1 tien trinh). 0 = bo qua. Toi da ~230 de khong vuot gioi han 350 phut cua job", default: "210"}
+      ms: {description: "ms moi nuoc khi tu choi (15 = nhanh, nhieu du lieu)", default: "15"}
+      depth: {description: "Do sau toi da khi tu choi", default: "5"}
+      games_file: {description: "(tuy chon) tep van co dinh dang Book Tool trong repo, vi du nnue/van.txt. De trong = khong dung", default: ""}
+      van_ms: {description: "ms moi nuoc khi gan nhan van co", default: "30"}
+      van_depth: {description: "Do sau khi gan nhan van co", default: "6"}
+      hidden: {description: "Cot an H (256; toi da 256, chia het cho 8). Bi bo qua neu co init_net (lay H cua mang do)", default: "256"}
+      epochs: {description: "So epoch (du lieu nhieu thi 15-25 la du)", default: "20"}
+      lambda: {description: "Ti trong nhan diem tim kiem (1.0) so voi ket qua van (0.0)", default: "1.0"}
+      mode: {description: "0 = tuyet doi (thay HCE), 1 = phan du (HCE + mang)", default: "0"}
+      init_net: {description: "(tuy chon) mang .bin trong repo de huan luyen tiep, vi du nnue/net/net_256_v1.bin. De trong = huan luyen tu dau", default: ""}
+      gen_with_net: {description: "Sinh du lieu bang chinh mang init_net (vong 2 tro di): 1/0", default: "0"}
+      extra_data: {description: "(tuy chon) tep .knd co san trong repo (cach nhau bang dau cach)", default: ""}
+      compare_net: {description: "(tuy chon) mang cu trong repo de dau voi mang moi, vi du nnue/net/net_256_v0.bin", default: "nnue/net/net_256_v0.bin"}
+      vgames: {description: "So van moi tran thu (vs HCE va vs compare_net; 0 = bo qua)", default: "80"}
+      vms: {description: "ms moi nuoc khi tran thu", default: "100"}
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      MIN: ${{ github.event.inputs.minutes }}
+      MS: ${{ github.event.inputs.ms }}
+      DEPTH: ${{ github.event.inputs.depth }}
+      GF: ${{ github.event.inputs.games_file }}
+      VMS_: ${{ github.event.inputs.van_ms }}
+      VDEPTH: ${{ github.event.inputs.van_depth }}
+      H: ${{ github.event.inputs.hidden }}
+      EPOCHS: ${{ github.event.inputs.epochs }}
+      LAMBDA: ${{ github.event.inputs.lambda }}
+      MODE: ${{ github.event.inputs.mode }}
+      INIT: ${{ github.event.inputs.init_net }}
+      GENNET: ${{ github.event.inputs.gen_with_net }}
+      EXTRA: ${{ github.event.inputs.extra_data }}
+      CMP: ${{ github.event.inputs.compare_net }}
+      VGAMES: ${{ github.event.inputs.vgames }}
+      VMS: ${{ github.event.inputs.vms }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bien dich cong cu
+        run: |
+          set -e; mkdir -p build data out
+          F="-O3 -ffp-contract=off -fno-fast-math -std=c++17 -pthread"
+          g++ $F nnue/gen_data.cpp engine.cpp -o build/gen_data
+          g++ -O3 -march=native -std=c++17 -pthread nnue/train.cpp -o build/train
+          g++ -O2 -std=c++17 -pthread -DKAMI_NN_VERIFY -DKAMI_TT_BITS=20 nnue/check_net.cpp engine.cpp -o build/check_net
+          sh nnue/build_nngame.sh
+          echo "CPU: $(nproc)"
+      - name: Kiem thu bo doc van (so voi Book_Tool.html neu co trong repo)
+        run: |
+          BT=$(ls Book_Tool.html nnue/Book_Tool.html 2>/dev/null | head -1 || true)
+          if [ -n "$BT" ]; then sh nnue/test_gamefmt.sh "$BT"; else echo "Khong co Book_Tool.html trong repo: bo qua buoc doi chieu"; fi
+      - name: Sinh du lieu tu choi
+        run: |
+          if [ "$MIN" -gt 0 ]; then
+            N=$(nproc)
+            if [ "$GENNET" = "1" ] && [ -n "$INIT" ]; then export KAMI_NET="$INIT"; fi
+            for i in $(seq 1 $N); do
+              ( timeout ${MIN}m ./build/gen_data selfplay 100000000 $MS $DEPTH $((1000+i)) data/sp_$i.knd 8 > data/gen_$i.log 2>&1 || true ) &
+            done
+            wait
+          fi
+          ls -la data
+      - name: Gan nhan van co (dinh dang Book Tool)
+        run: |
+          if [ -n "$GF" ] && [ -f "$GF" ]; then ./build/gen_data games "$GF" $VMS_ $VDEPTH data/van.knd 2>&1 | tail -5; else echo "Khong dung tep van"; fi
+      - name: Huan luyen
+        run: |
+          set -e
+          FILES="$(ls data/*.knd 2>/dev/null) $EXTRA"
+          ARGS="-H $H -epochs $EPOCHS -lambda $LAMBDA -mode $MODE -batch 8192 -lr 2e-3 -threads $(nproc)"
+          if [ -n "$INIT" ]; then ARGS="$ARGS -init $INIT"; fi
+          ./build/train out/net.bin $ARGS -inc out/nnue_net.inc $FILES | tee out/train.log
+      - name: Kiem tra so nguyen = float, cong don dung
+        run: |
+          F1=$(ls data/*.knd | head -1)
+          ./build/check_net out/net.bin $F1 2000 | tee out/check.log
+      - name: Tran thu NNUE moi vs HCE
+        run: |
+          if [ "$VGAMES" -gt 0 ]; then
+            N=$(nproc); PER=$(( (VGAMES + N - 1) / N ))
+            for i in $(seq 1 $N); do ./build/nngame $PER $VMS $((500+i)) out/net.bin 100 - 100 > out/m_$i.txt 2>&1 & done
+            wait
+            cat out/m_*.txt | awk '/^RES/{w+=$2;d+=$3;l+=$4}END{n=w+d+l;s=(w+d/2)/n;e=(s>0&&s<1)?-400*log(1/s-1)/log(10):0;printf "NNUE moi vs HCE: %d-%d-%d (%d van), diem %.1f%%, ~%+.0f Elo\n",w,d,l,n,100*s,e}' | tee out/match.txt
+            cat out/match.txt >> $GITHUB_STEP_SUMMARY
+          fi
+      - name: Tran thu NNUE moi vs mang cu
+        run: |
+          if [ "$VGAMES" -gt 0 ] && [ -n "$CMP" ] && [ -f "$CMP" ]; then
+            N=$(nproc); PER=$(( (VGAMES + N - 1) / N ))
+            for i in $(seq 1 $N); do ./build/nngame $PER $VMS $((900+i)) out/net.bin 100 "$CMP" 100 > out/c_$i.txt 2>&1 & done
+            wait
+            cat out/c_*.txt | awk '/^RES/{w+=$2;d+=$3;l+=$4}END{n=w+d+l;s=(w+d/2)/n;e=(s>0&&s<1)?-400*log(1/s-1)/log(10):0;printf "NNUE moi vs mang cu: %d-%d-%d (%d van), diem %.1f%%, ~%+.0f Elo\n",w,d,l,n,100*s,e}' | tee out/match_cu.txt
+            cat out/match_cu.txt >> $GITHUB_STEP_SUMMARY
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nnue-ket-qua
+          path: out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nnue-du-lieu-knd
+          path: data/*.knd
+          retention-days: 7

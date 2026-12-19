@@ -1,0 +1,23 @@
+name: So sanh 2 ban engine
+# Dau match/base vs match/cand (code engine khac nhau, cung trong so). Xem match/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      games: {description: "So van dau", default: "400"}
+      ms: {description: "Thoi gian moi nuoc (ms)", default: "200"}
+      weights: {description: "File trong so dung cho CA HAI ben (trong thu muc tune). Khong co file = trong so goc", default: "params_start.json"}
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: tune
+    env:
+      GAMES: ${{ github.event.inputs.games }}
+      MS: ${{ github.event.inputs.ms }}
+      WEIGHTS: ${{ github.event.inputs.weights }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dau base vs cand
+        run: python3 tune.py enginematch --games "$GAMES" --ms "$MS" --weights "$WEIGHTS" && cat match_result.txt >> $GITHUB_STEP_SUMMARY

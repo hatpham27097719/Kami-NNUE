@@ -1,0 +1,46 @@
+name: Chinh trong so Kami
+# Chay trong thu muc tune/ cua du an. Neu du an nam trong thu muc con: doi "tune" thanh "ten-thu-muc/tune".
+on:
+  workflow_dispatch:
+    inputs:
+      hours: {description: "So gio chinh toi da (toi da 5)", default: "4"}
+      ms: {description: "Thoi gian moi nuoc khi tu dau (ms)", default: "200"}
+      start: {description: "File trong so de chay tiep (trong thu muc tune). De trong hoac khong co file = chay tu dau", default: "params_start.json"}
+      a0: {description: "Buoc cap nhat (chay tiep: 0.01-0.015; chay tu dau: 0.03)", default: "0.015"}
+      c0: {description: "Do lech thu (chay tiep: 0.04-0.06; chay tu dau: 0.10)", default: "0.06"}
+      vgames: {description: "So van kiem chung cuoi (ban goc vs ban chinh)", default: "400"}
+      vms: {description: "Thoi gian moi nuoc khi kiem chung (ms)", default: "200"}
+jobs:
+  tune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: tune
+    env:
+      HOURS: ${{ github.event.inputs.hours }}
+      MS: ${{ github.event.inputs.ms }}
+      START_FILE: ${{ github.event.inputs.start }}
+      A0: ${{ github.event.inputs.a0 }}
+      C0: ${{ github.event.inputs.c0 }}
+      VGAMES: ${{ github.event.inputs.vgames }}
+      VMS: ${{ github.event.inputs.vms }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chinh trong so
+        run: |
+          START=""
+          if [ -n "$START_FILE" ] && [ -f "$START_FILE" ]; then START="--start $START_FILE"; fi
+          echo "start=$START"
+          python3 tune.py run --hours "$HOURS" --ms "$MS" --a0 "$A0" --c0 "$C0" $START
+      - name: Kiem chung (dau ban goc vs ban da chinh)
+        run: python3 tune.py validate --games "$VGAMES" --ms "$VMS" --params params_best.json && cat validate_result.txt >> $GITHUB_STEP_SUMMARY
+      - name: Tao tuned_params.h
+        run: python3 apply_params.py params_best.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ket-qua-chinh
+          path: |
+            tune/params_best.json
+            tune/tuned_params.h
+            tune/validate_result.txt

@@ -1,0 +1,23 @@
+name: Kiem chung trong so Kami
+# Dau ban goc (trong so 1.0) voi 1 file trong so, cung nhu ket qua trong thu muc tune/.
+on:
+  workflow_dispatch:
+    inputs:
+      params: {description: "File trong so can kiem (trong thu muc tune)", default: "params_start.json"}
+      games: {description: "So van dau", default: "400"}
+      ms: {description: "Thoi gian moi nuoc (ms)", default: "200"}
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: tune
+    env:
+      PARAMS: ${{ github.event.inputs.params }}
+      GAMES: ${{ github.event.inputs.games }}
+      MS: ${{ github.event.inputs.ms }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dau ban goc vs ban da chinh
+        run: python3 tune.py validate --games "$GAMES" --ms "$MS" --params "$PARAMS" && cat validate_result.txt >> $GITHUB_STEP_SUMMARY

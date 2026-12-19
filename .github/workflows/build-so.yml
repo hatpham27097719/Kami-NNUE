@@ -1,0 +1,47 @@
+name: build-so
+# Build libkamiengine.so (arm64-v8a + armeabi-v7a) cho app Kami v21.
+# Neu thu muc du an nam trong thu muc con cua repo: sua "working-directory: ." thanh "working-directory: ten-thu-muc".
+on:
+  workflow_dispatch:
+  push:
+    paths: ["engine.cpp", "engine.h", "tables.inc", "jni_bridge.cpp", "book.cpp", "book.h", "CMakeLists.txt", "tuned_params.h", "nnue.h", "nnue_net.inc"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trong so dang dung
+        run: |
+          if [ -f tuned_params.h ]; then echo "DUNG trong so da tune:"; cat tuned_params.h; else echo "Khong co tuned_params.h => trong so goc"; fi
+      - name: Kiem thu tren may chu (perft)
+        run: |
+          cmake -S . -B build/host && cmake --build build/host -j
+          ./build/host/kami_test
+      - name: So khop voi ban goc (chi khi chua tune)
+        run: |
+          if [ -f tuned_params.h ] || [ -f nnue_net.inc ]; then echo "Bo qua: co tuned_params.h hoac nnue_net.inc nen diem so khac ban goc (dung nhu mong doi)"; exit 0; fi
+          ./build/host/kami_test tools/ref_d9.txt
+          ./build/host/kami_test tools/ref_rep.txt
+          ./build/host/kami_mt tools/ref_d9.txt 300
+      - name: Build .so cho Android
+        run: |
+          set -e
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          for ABI in arm64-v8a armeabi-v7a; do
+            cmake -S . -B build/$ABI -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+                  -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
+            cmake --build build/$ABI -j
+            mkdir -p libs/$ABI && cp build/$ABI/libkamiengine.so libs/$ABI/
+          done
+      - name: Kiem tra ham JNI
+        run: |
+          n=$(nm -D libs/arm64-v8a/libkamiengine.so | grep -c "Java_kami_engine_KamiEngine_")
+          echo "So ham JNI xuat ra: $n (can 24)"
+          test "$n" -ge 24
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kamiengine-so
+          path: libs/
